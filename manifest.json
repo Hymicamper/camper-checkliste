@@ -1,0 +1,18 @@
+{
+  "name": "Camper Checkliste & Packplaner",
+  "short_name": "Camper Liste",
+  "description": "Offline-fähige Packliste für Standard-Touren, Wintercamping und Abfahrts-Check.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f4f7f5",
+  "theme_color": "#2e6f40",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

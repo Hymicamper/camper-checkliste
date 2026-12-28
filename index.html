@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#2e6f40">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Camper Liste">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <title>Camper Checkliste & Packplaner</title>
+  <style>
+    :root {
+      --primary: #2e6f40;
+      --primary-hover: #235631;
+      --bg: #f4f7f5;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background: var(--bg); color: var(--text); margin: 0; padding: 16px; }
+    .container { max-width: 720px; margin: 0 auto; }
+    header { background: var(--primary); color: white; padding: 20px; border-radius: 12px; margin-bottom: 16px; }
+    header h1 { margin: 0 0 8px 0; font-size: 1.5rem; }
+    .stats { display: flex; gap: 16px; font-size: 0.9rem; opacity: 0.95; flex-wrap: wrap; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn {
+      padding: 10px 14px; border: 1px solid var(--border); background: var(--card);
+      border-radius: 8px; cursor: pointer; font-weight: 600; color: var(--text);
+    }
+    .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .add-form {
+      display: grid; grid-template-columns: 2fr 1.2fr 0.8fr auto; gap: 8px;
+      background: var(--card); padding: 12px; border-radius: 10px; margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    @media (max-width: 600px) { .add-form { grid-template-columns: 1fr; } }
+    input, select, button { padding: 10px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
+    .btn-primary { background: var(--primary); color: white; border: none; cursor: pointer; font-weight: 600; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .category-card {
+      background: var(--card); border-radius: 10px; padding: 16px; margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .category-card h2 { margin: 0 0 12px 0; font-size: 1.1rem; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+    .item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3f4f6; }
+    .item:last-child { border-bottom: none; }
+    .item label { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; }
+    .item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); cursor: pointer; }
+    .item.checked span { text-decoration: line-through; color: var(--muted); }
+    .weight-badge { font-size: 0.8rem; color: var(--muted); background: #f3f4f6; padding: 2px 8px; border-radius: 12px; margin-right: 8px; }
+    .del-btn { background: none; border: none; color: #ef4444; cursor: pointer; font-size: 1.1rem; padding: 4px 8px; }
+    .actions-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      margin-top: 16px; flex-wrap: wrap;
+    }
+    .btn-group { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-secondary { background: #e5e7eb; color: var(--text); border: none; cursor: pointer; font-weight: 600; }
+    .btn-secondary:hover { background: #d1d5db; }
+    .btn-outline { background: var(--card); color: var(--primary); border: 1px solid var(--primary); cursor: pointer; font-weight: 600; }
+    .btn-outline:hover { background: #eef5f0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>🚐 Camper Checkliste</h1>
+      <div class="stats">
+        <span id="progress-text">Erledigt: 0 / 0</span>
+        <span id="weight-text">Gesamtgewicht: 0.0 kg</span>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchList('standard')">🏕️ Standard-Packliste</button>
+      <button class="tab-btn" onclick="switchList('winter')">❄️ Wintercamping</button>
+      <button class="tab-btn" onclick="switchList('departure')">🚦 Abfahrts-Check</button>
+    </div>
+
+    <form class="add-form" onsubmit="addItem(event)">
+      <input type="text" id="item-name" placeholder="Neuer Eintrag..." required>
+      <input type="text" id="item-cat" placeholder="Kategorie (z. B. Küche)" required>
+      <input type="number" id="item-weight" placeholder="Gewicht (kg)" step="0.1" min="0">
+      <button type="submit" class="btn-primary">+ Hinzufügen</button>
+    </form>
+
+    <div id="checklist-container"></div>
+
+    <div class="actions-bar">
+      <div class="btn-group">
+        <button class="btn-outline" onclick="exportData()">📤 Backup exportieren</button>
+        <button class="btn-outline" onclick="document.getElementById('import-file').click()">📥 Backup importieren</button>
+        <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+      </div>
+      <div class="btn-group">
+        <button class="btn-secondary" onclick="resetChecks()">Alle Haken zurücksetzen</button>
+        <button class="btn-secondary" onclick="restoreDefaults()">Standardwerte laden</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(err => console.error('SW Fehler:', err));
+      });
+    }
+
+    const defaultData = {
+      standard: [
+        { id: 1, name: "CEE-Adapter & Kabeltrommel", cat: "Technik & Strom", weight: 4.5, checked: false },
+        { id: 2, name: "Auffahrkeile", cat: "Fahrzeug", weight: 3.2, checked: false },
+        { id: 3, name: "Wasserschlauch & Adapter", cat: "Wasser", weight: 1.8, checked: false },
+        { id: 4, name: "Campingtisch & Stühle", cat: "Outdoor", weight: 12.0, checked: false },
+        { id: 5, name: "Gewürze, Öl & Kaffee", cat: "Küche", weight: 2.0, checked: false },
+        { id: 6, name: "Fahrzeugschein, Grüne Karte & Ausweise", cat: "Dokumente", weight: 0.2, checked: false }
+      ],
+      winter: [
+        { id: 101, name: "Thermomatten für Fahrerhaus (außen/innen)", cat: "Isolierung", weight: 3.5, checked: false },
+        { id: 102, name: "Zweite volle 11-kg-Gasflasche (Propan)", cat: "Heizung & Gas", weight: 22.0, checked: false },
+        { id: 103, name: "Eis-Ex / Reglerheizung prüfen", cat: "Heizung & Gas", weight: 0.3, checked: false },
+        { id: 104, name: "Schneeketten & Arbeitshandschuhe", cat: "Fahrzeug & Sicherheit", weight: 5.5, checked: false },
+        { id: 105, name: "Klappspaten & Handfeger (für Dachschnee)", cat: "Fahrzeug & Sicherheit", weight: 1.8, checked: false },
+        { id: 106, name: "Frostschutz für Scheibenwaschanlage", cat: "Fahrzeug & Sicherheit", weight: 2.0, checked: false },
+        { id: 107, name: "Eimer für offenes Grauwasserventil", cat: "Wasser & Frost", weight: 1.0, checked: false }
+      ],
+      departure: [
+        { id: 201, name: "Alle Dachluken & Fenster fest verriegelt", cat: "Außen & Dach", weight: 0, checked: false },
+        { id: 202, name: "Trittstufe eingefahren", cat: "Außen & Dach", weight: 0, checked: false },
+        { id: 203, name: "Landstromkabel abgesteckt & verstaut", cat: "Außen & Dach", weight: 0, checked: false },
+        { id: 204, name: "Auffahrkeile eingesammelt", cat: "Außen & Dach", weight: 0, checked: false },
+        { id: 205, name: "Gasflasche zugedreht (falls keine Crash-Sensor-Anlage)", cat: "Innenraum", weight: 0, checked: false },
+        { id: 206, name: "Kühlschranktür verriegelt", cat: "Innenraum", weight: 0, checked: false },
+        { id: 207, name: "Schubladen & Hängeschränke gesichert", cat: "Innenraum", weight: 0, checked: false },
+        { id: 208, name: "Wasserpumpe ausgeschaltet", cat: "Innenraum", weight: 0, checked: false }
+      ]
+    };
+
+    let currentTab = 'standard';
+    let data = JSON.parse(localStorage.getItem('camperChecklistV2')) || JSON.parse(JSON.stringify(defaultData));
+
+    function save() {
+      localStorage.setItem('camperChecklistV2', JSON.stringify(data));
+      render();
+    }
+
+    function switchList(tab) {
+      currentTab = tab;
+      document.querySelectorAll('.tab-btn').forEach((btn, idx) => {
+        const tabs = ['standard', 'winter', 'departure'];
+        btn.classList.toggle('active', tabs[idx] === tab);
+      });
+      render();
+    }
+
+    function toggleItem(id) {
+      const item = data[currentTab].find(i => i.id === id);
+      if (item) item.checked = !item.checked;
+      save();
+    }
+
+    function deleteItem(id) {
+      data[currentTab] = data[currentTab].filter(i => i.id !== id);
+      save();
+    }
+
+    function addItem(e) {
+      e.preventDefault();
+      const name = document.getElementById('item-name').value.trim();
+      const cat = document.getElementById('item-cat').value.trim();
+      const weight = parseFloat(document.getElementById('item-weight').value) || 0;
+      if (!name || !cat) return;
+      data[currentTab].push({ id: Date.now(), name, cat, weight, checked: false });
+      document.getElementById('item-name').value = '';
+      document.getElementById('item-weight').value = '';
+      save();
+    }
+
+    function resetChecks() {
+      data[currentTab].forEach(i => i.checked = false);
+      save();
+    }
+
+    function restoreDefaults() {
+      if (confirm('Aktuelle Liste auf Standardwerte zurücksetzen?')) {
+        data[currentTab] = JSON.parse(JSON.stringify(defaultData[currentTab]));
+        save();
+      }
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const date = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `camper-checkliste-${date}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (imported && typeof imported === 'object' && Array.isArray(imported.standard) && Array.isArray(imported.winter) && Array.isArray(imported.departure)) {
+            if (confirm('Möchtest du deine aktuellen Listen durch die importierte Datei ersetzen?')) {
+              data = imported;
+              save();
+              alert('Backup erfolgreich geladen!');
+            }
+          } else {
+            alert('Ungültiges Dateiformat. Bitte wähle eine gültige Camper-Checklisten-Backup-Datei (.json).');
+          }
+        } catch (err) {
+          alert('Fehler beim Lesen der Datei.');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    function render() {
+      const container = document.getElementById('checklist-container');
+      const items = data[currentTab];
+      container.innerHTML = '';
+
+      const checkedCount = items.filter(i => i.checked).length;
+      const totalWeight = items.reduce((sum, i) => sum + (i.weight || 0), 0);
+      document.getElementById('progress-text').textContent = `Erledigt: ${checkedCount} / ${items.length}`;
+      document.getElementById('weight-text').textContent = `Gesamtgewicht: ${totalWeight.toFixed(1)} kg`;
+
+      const grouped = items.reduce((acc, item) => {
+        acc[item.cat] = acc[item.cat] || [];
+        acc[item.cat].push(item);
+        return acc;
+      }, {});
+
+      for (const [category, catItems] of Object.entries(grouped)) {
+        const card = document.createElement('div');
+        card.className = 'category-card';
+        card.innerHTML = `<h2>${category}</h2>`;
+
+        catItems.forEach(item => {
+          const row = document.createElement('div');
+          row.className = `item ${item.checked ? 'checked' : ''}`;
+          row.innerHTML = `
+            <label>
+              <input type="checkbox" ${item.checked ? 'checked' : ''} onchange="toggleItem(${item.id})">
+              <span>${item.name}</span>
+            </label>
+            ${item.weight > 0 ? `<span class="weight-badge">${item.weight} kg</span>` : ''}
+            <button class="del-btn" title="Löschen" onclick="deleteItem(${item.id})">&times;</button>
+          `;
+          card.appendChild(row);
+        });
+
+        container.appendChild(card);
+      }
+    }
+
+    render();
+  </script>
+</body>
+</html>
